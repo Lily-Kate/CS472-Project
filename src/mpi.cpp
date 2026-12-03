@@ -1,1 +1,10 @@
-// mpi version of the N-body simulation.
+
+#include "gravity.h"
+#include <mpi.h>
+#include <iostream>
+
+/*
+TO 
+MPI (Message Passing Interface)
+
+ */
