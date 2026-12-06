@@ -3,6 +3,7 @@
 #include <chrono>
 #include <iostream>
 #include <cstdlib>
+#include <cmath>
 
 /*
 CUDA - GPU parallelization
@@ -90,11 +91,74 @@ int main() {
     // 1024 particles / 256 threads = 4 blocks in this case
     int blocksPerGrid = (n + threadsPerBlock - 1) / threadsPerBlock;
 
-    // DONE - set up how particles are divided among GPU threads
+    std::vector<Particle> stars = initializeParticles(n);
+    std::vector<Acceleration> sequential(n), parallel(n);
 
-    // next...
-    // understand the memory better and set up GPU memory and data transfers like in Act 1...
-    // execution and recording of the times like in the sequ and openmp...
-    
-    return success ? 0 : 1;
+    // CPU reference, same loop as sequential.cpp
+    using Milliseconds = std::chrono::duration<double, std::milli>;
+    auto cpuStart = std::chrono::steady_clock::now();
+    for (int i = 0; i < n; ++i) {
+        sequential[i] = gravityOn(i, stars);
+    }
+    auto cpuEnd = std::chrono::steady_clock::now();
+
+    // allocate space on the GPU for the input and output arrays
+    Particle* deviceStars = nullptr;
+    Acceleration* deviceResults = nullptr;
+    const size_t starBytes = n * sizeof(Particle);
+    const size_t resultBytes = n * sizeof(Acceleration);
+    checkCuda(cudaMalloc(&deviceStars, starBytes));
+    checkCuda(cudaMalloc(&deviceResults, resultBytes));
+
+    // CUDA events time the kernel, since the launch returns before it finishes
+    cudaEvent_t kernelStart, kernelEnd;
+    checkCuda(cudaEventCreate(&kernelStart));
+    checkCuda(cudaEventCreate(&kernelEnd));
+
+    // whole GPU pass: send stars, run the kernel, get accelerations back
+    auto gpuStart = std::chrono::steady_clock::now();
+    checkCuda(cudaMemcpy(deviceStars, stars.data(), starBytes, cudaMemcpyHostToDevice));
+    checkCuda(cudaEventRecord(kernelStart));
+    gravityKernel<<<blocksPerGrid, threadsPerBlock>>>(deviceStars, deviceResults, n);
+    checkCuda(cudaGetLastError());
+    checkCuda(cudaEventRecord(kernelEnd));
+    checkCuda(cudaMemcpy(parallel.data(), deviceResults, resultBytes, cudaMemcpyDeviceToHost));
+    auto gpuEnd = std::chrono::steady_clock::now();
+
+    float kernelTime = 0;
+    checkCuda(cudaEventElapsedTime(&kernelTime, kernelStart, kernelEnd));
+    checkCuda(cudaEventDestroy(kernelStart));
+    checkCuda(cudaEventDestroy(kernelEnd));
+    checkCuda(cudaFree(deviceStars));
+    checkCuda(cudaFree(deviceResults));
+
+    // check all three components for every particle
+    double maxDifference = 0;
+    for (int i = 0; i < n; ++i) {
+        double dx = std::abs(sequential[i].x - parallel[i].x);
+        double dy = std::abs(sequential[i].y - parallel[i].y);
+        double dz = std::abs(sequential[i].z - parallel[i].z);
+        if (!std::isfinite(dx) || !std::isfinite(dy) || !std::isfinite(dz)) {
+            std::cerr << "CUDA result has nonfinite value\n";
+            return 1;
+        }
+        maxDifference = std::max({maxDifference, dx, dy, dz});
+    }
+
+    // small rounding differences are expected between CPU and GPU
+    const double tolerance = 1e-8;
+    double cpuTime = Milliseconds(cpuEnd - cpuStart).count();
+    double gpuTime = Milliseconds(gpuEnd - gpuStart).count();
+
+    std::cout << "Particles: " << n << '\n';
+    std::cout << "Sequential: " << cpuTime << " ms\n";
+    std::cout << "CUDA kernel: " << kernelTime << " ms\n";
+    std::cout << "CUDA with transfers: " << gpuTime << " ms\n";
+    std::cout << "Speedup with transfers: " << cpuTime / gpuTime << "x\n";
+    std::cout << "Max difference: " << maxDifference << '\n';
+    std::cout << "Matches sequential: " << (maxDifference <= tolerance ? "yes" : "no") << '\n';
+
+    if (maxDifference > tolerance) return 1;
+
+    return 0;
 }

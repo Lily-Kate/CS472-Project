@@ -65,5 +65,24 @@ int main() {
     // SPEEDUP = original time / parallel time
     std::cout << "Speedup: " << sequentialTime / parallelTime << "x\n";
 
+    // added loop to check that OpenMP actually gives the same acceleration as sequential
+    // for every star, since speed alone doesn't tell us if the results are right
+    double maxDifference = 0;
+    for (int i = 0; i < n; ++i) {
+        double dx = std::abs(sequential[i].x - parallel[i].x);
+        double dy = std::abs(sequential[i].y - parallel[i].y);
+        double dz = std::abs(sequential[i].z - parallel[i].z);
+        if (!std::isfinite(dx) || !std::isfinite(dy) || !std::isfinite(dz)) {
+            std::cerr << "OpenMP result has a non-finite value\n";
+            return 1;
+        }
+        maxDifference = std::max({maxDifference, dx, dy, dz});
+    }
+    const double tolerance = 1e-8;
+    std::cout << "Max difference: " << maxDifference << '\n';
+    std::cout << "Matches sequential: " << (maxDifference <= tolerance ? "yes" : "no") << '\n';
+
+    if (maxDifference > tolerance) return 1;
+
     return 0;
 }
