@@ -31,7 +31,7 @@ cd src
 ### Sequential
 
 ```bash
-g++ -O2 -std=c++17 sequential.cpp -o sequential
+g++ -O3 -std=c++17 sequential.cpp -o sequential
 ./sequential
 ```
 
