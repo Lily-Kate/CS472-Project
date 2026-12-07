@@ -20,13 +20,6 @@ Individual Project by Lily Kate McConnell
 | `cuda.cu` | Sends the stars to the GPU and launches one thread per particle. Each thread adds up the pulls for its particle. The CPU copies the results back and checks them against the sequential loop. |
 | `mpi.cpp` | Splits the outer loop into chunks across separate processes called ranks. Each rank makes its own copy of the same grid. Rank 0 gathers the computed accelerations in particle order and checks them. |
 
-## Gravity math
-
-- Subtract the positions to get the direction from one star to another. Skip the star itself.
-- Use Newton's gravity with **G = 1**. We're computing acceleration, so the mass of the star being pulled cancels out. The mass of the star doing the pulling still matters.
-- Add **0.01²** to the squared distance (Plummer softening). This keeps the calculation from dividing by zero or getting extremely large when stars are close together.
-- The CPU versions call `gravityOn()`. The CUDA kernel uses the same math with GPU arrays.
-
 ## Build and run
 
 Run the commands from the repo root, starting with:
@@ -84,12 +77,3 @@ mpirun -np 4 ./mpi_sim
 - If the count doesn't divide evenly, the first few ranks each get one extra particle. Try `mpirun -np 3 ./mpi_sim` to see that setup run.
 - `MPI_Gatherv` puts x, y, and z values back together on rank 0 in the original particle order. Only rank 0 prints.
 - MPI timing starts after the ranks line up at a barrier. It reports the slowest rank's time through its calculation and gather call. Startup, grid setup, and the sequential check are outside that time.
-
-## Comparing runs
-
-- Look for `Matches sequential: yes`. The three parallel versions compare all three components of every particle. Tiny CPU/GPU rounding differences are fine up to an absolute difference of `1e-8` per component.
-- Use the same machine and particle count for each comparison. Keep 1,024 for a simple benchmark. To try 2,048, change `n` in all four programs and rebuild.
-- Run each setup a few times and report the median in milliseconds. Try OpenMP with 1, 2, and 4 threads and MPI with 1, 2, and 4 ranks.
-- **Speedup = sequential loop time ÷ parallel time.** OpenMP prints this directly. CUDA prints it with both copies included. For MPI, divide the standalone sequential time by the MPI time with gather.
-- Record both CUDA times. Kernel time measures GPU computation. Time with transfers shows the cost of getting the data there and back.
-- For a small grid, starting threads or moving data can take enough time that a parallel version is slower. A speedup under 1 means it ran slower for that setup.
