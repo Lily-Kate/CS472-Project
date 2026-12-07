@@ -43,7 +43,7 @@ g++ -O2 -std=c++17 sequential.cpp -o sequential
 Use a compiler with OpenMP support, such as `g++` on the Ubuntu lab machine.
 
 ```bash
-g++ -O2 -std=c++17 -fopenmp openmp.cpp -o openmp
+g++ -O3 -std=c++17 -fopenmp openmp.cpp -o openmp
 OMP_NUM_THREADS=4 ./openmp
 ```
 
@@ -56,7 +56,7 @@ Uses lab Ubuntu/WSL terminal with `nvcc` and an NVIDIA GPU.
 `nvidia-smi` checks that the GPU is visible there.
 
 ```bash
-nvcc -O2 -std=c++17 cuda.cu -o cuda_sim
+nvcc -O3 -std=c++17 cuda.cu -o cuda_sim
 ./cuda_sim
 ```
 
@@ -69,7 +69,7 @@ nvcc -O2 -std=c++17 cuda.cu -o cuda_sim
 Use an MPI install with `mpicxx` and `mpirun`. This example runs all ranks on the same machine.
 
 ```bash
-mpicxx -O2 -std=c++17 mpi.cpp -o mpi_sim
+mpicxx -O3 -std=c++17 mpi.cpp -o mpi_sim
 mpirun -np 4 ./mpi_sim
 ```
 
